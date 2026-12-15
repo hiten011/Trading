@@ -13,14 +13,21 @@ concurrency:
 
 jobs:
   # Fast, hermetic-by-default unit suite (no Docker, no real market data).
-  # secrets/.env.dev is committed to this repo (see that file for why), so
-  # the checkout already has real credentials -- no GitHub Actions secrets
-  # to configure. That also means the two live-Telegram tests in here send a
-  # real message on every push/PR, not just a local `make test`.
+  # Telegram credentials come from the repo's Actions secrets
+  # (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID) and are written to
+  # secrets/.env.dev at run time; the file itself is never committed.
   unit-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Write Telegram credentials from Actions secrets
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          mkdir -p secrets
+          printf 'TOKEN=%s\nchat_idADMIN=%s\nCHAT_ID=%s\n' "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" "$TELEGRAM_CHAT_ID" > secrets/.env.dev
 
       - uses: actions/setup-python@v5
         with:
@@ -39,8 +46,19 @@ jobs:
   # a hermetic pytest run can't catch either of those breaking.
   docker-build:
     runs-on: ubuntu-latest
+    env:
+      HAS_TELEGRAM: ${{ secrets.TELEGRAM_BOT_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Write Telegram credentials from Actions secrets
+        if: env.HAS_TELEGRAM == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          mkdir -p secrets
+          printf 'TOKEN=%s\nchat_idADMIN=%s\nCHAT_ID=%s\n' "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" "$TELEGRAM_CHAT_ID" > secrets/.env.dev
 
       - name: Build the alerts image
         run: docker compose build alerts
@@ -49,6 +67,7 @@ jobs:
         run: docker run --rm trading/pkscreener-alerts:latest --list-strategies
 
       - name: Live Telegram check through the real container
+        if: env.HAS_TELEGRAM == 'true'
         run: |
           docker run --rm -v "$(pwd)/secrets/.env.dev:/PKScreener-main/.env.dev:ro" \
             trading/pkscreener-alerts:latest --check-telegram

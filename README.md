@@ -23,8 +23,8 @@ PKScreener stack — all of it lives inside the container.
 
 ## Quick start
 
-Telegram credentials are already committed in this repo (`secrets/.env.dev`) —
-see **Credentials** below for why. Clone and go:
+Run `make setup` first, then put your Telegram `TOKEN` and `chat_idADMIN` in
+`secrets/.env.dev` (see **Credentials** below). Then:
 
 ```bash
 git clone <this repo> && cd Trading
@@ -42,23 +42,13 @@ make logs                 # watch it work
 
 ## Credentials
 
-`secrets/.env.dev` in this repo holds a **real** Telegram bot token and chat
-id, committed on purpose so cloning this repo is genuinely zero-setup — no
-file to create, no values to paste in. That's only reasonable because this
-repo is public and the owner explicitly chose that trade-off: anyone who can
-see this repo can see (and use) that bot token.
+`secrets/.env.dev` holds your Telegram bot token and chat id. It is
+git-ignored: `make setup` creates it from `secrets/.env.dev.example`, and the
+real values stay on your machine.
 
-If that's ever not what you want:
-
-- **Rotate the token** — message [@BotFather](https://t.me/BotFather) →
-  `/revoke` (or `/token`) on the bot, which invalidates the old one instantly,
-  then put the new one in `secrets/.env.dev`.
-- **Make it private again** — GitHub Settings → General → Danger Zone. The
-  committed credentials stop being publicly visible; no code changes needed.
-- **Go back to a git-ignored secrets file** — add `secrets/.env.dev` back to
-  `.gitignore`, keep the real values local-only, and (for CI) add
-  `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` under repo Settings → Secrets and
-  variables → Actions instead.
+For the GitHub Actions run, add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`
+under repo Settings → Secrets and variables → Actions. The workflow writes
+them into `secrets/.env.dev` before the tests run.
 
 Setting up your OWN bot from scratch, if you ever need to: message
 [@BotFather](https://t.me/BotFather) → `/newbot` for a token, message
@@ -221,7 +211,7 @@ Run `docker compose --profile manual run --rm screener` for the full interactive
 docker-compose.yml          the four services
 docker/Dockerfile           our image: FROM pkjmesra/pkscreener + custom code
 .env                        knobs (schedule, filters, which strategy)
-secrets/.env.dev            Telegram credentials — committed (see Credentials above)
+secrets/.env.dev            Telegram credentials — git-ignored, local only
 config/pkscreener.ini       PKScreener's own filters (min price, volume ratio…)
 config/universe.txt         your own stock list, if PKS_UNIVERSE=file
 
@@ -250,7 +240,7 @@ make test
 ```
 
 Runs the full suite (no Docker, no market data needed for most of it). Two of
-those tests are a deliberate exception: since `secrets/.env.dev` has real
+those tests are a deliberate exception: once `secrets/.env.dev` has your
 credentials, `make test` also sends a real Telegram message through the real
 Bot API every time, so you get live proof it's actually wired up correctly —
 not just that the code would format a message right.
@@ -258,8 +248,8 @@ not just that the code would format a message right.
 This also runs automatically in GitHub Actions on every push and pull
 request (`.github/workflows/tests.yml`), plus a second job that rebuilds the
 Docker image and sends its own live Telegram message through the actual
-container — both work with zero configuration in GitHub, since the checkout
-already has the same committed credentials. Full details, including exactly
+container — both read the bot token and chat id from the repo's Actions
+secrets (see **Credentials**). Full details, including exactly
 what is and isn't covered, in [docs/SETUP.md](docs/SETUP.md#running-the-tests).
 
 ---

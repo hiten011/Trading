@@ -1,8 +1,7 @@
 # ---- Credentials ----
-# .env and secrets/.env.dev are INTENTIONALLY committed in this repo (owner's
-# explicit choice, repo is public) so the setup works with zero configuration
-# after cloning. Don't reflexively re-add them here -- see secrets/.env.dev
-# for the rationale.
+# secrets/.env.dev holds the Telegram bot token, so it stays on your machine.
+# `make setup` creates it from secrets/.env.dev.example.
+secrets/.env.dev
 *.pem
 *.key
 
